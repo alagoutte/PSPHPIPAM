@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Start phpipam environment
+      run: docker-compose -f virtual_env/docker-compose.yml up -d
+
+    - name: Wait for containers to start
+      run: |
+        echo "Waiting for containers to be ready..."
+        sleep 120
+      shell: bash
+
+    - name: Configure phpipam API
+      run: |
+        docker-compose -f virtual_env/docker-compose.yml exec -T phpipam sed -i "s/api_allow_unsafe = false/api_allow_unsafe = true/" /var/www/html/config.php
+        echo "phpipam API configured."
+
+    - name: Wait for phpipam to apply changes
+      run: |
+        echo "Waiting for phpipam to apply configuration..."
+        sleep 120
+      shell: bash
+
+    - name: Run tests on Linux
+      if: runner.os == 'Linux'
+      run: sudo pwsh ./build.ps1
+      shell: bash
+
+    - name: Run tests on Windows
+      if: runner.os == 'Windows'
+      run: .\\build.ps1
+      shell: powershell
